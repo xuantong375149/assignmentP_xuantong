@@ -99,7 +99,17 @@ test("pure endpoints, extreme UI settings and invalid inputs", () => {
   }
   for (const args of [[0,omega,0.5],[400,-2,0.5],[400,omega,NaN],[400,omega,1.001]]) {
     assert.throws(() => analyze(...args), RangeError);
+    assert.throws(() => freeEnergy(...args), RangeError);
+    assert.throws(() => slope(...args), RangeError);
+    assert.throws(() => curvature(...args), RangeError);
   }
+  for (const badL of [-0.201 * omega, 0.201 * omega, NaN, Infinity]) {
+    assert.throws(() => freeEnergy(450, omega, 0.4, badL), RangeError);
+    assert.throws(() => slope(450, omega, 0.4, badL), RangeError);
+    assert.throws(() => curvature(450, omega, 0.4, badL), RangeError);
+  }
+  assert.equal(slope(450, omega, 0), -Infinity);
+  assert.equal(slope(450, omega, 1), Infinity);
   assert.throws(() => sampleCurve(450,omega,1), RangeError);
 });
 

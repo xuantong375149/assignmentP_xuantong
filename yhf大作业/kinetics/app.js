@@ -20,6 +20,21 @@
     byId(id).replaceChildren(fragment);
   }
 
+  function niceTicks(min, max, target = 5) {
+    const span = max - min;
+    if (!(span > 0)) return [min];
+    const raw = span / target;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / pow;
+    const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * pow;
+    const start = Math.ceil(min / step - 1e-12) * step;
+    const ticks = [];
+    for (let v = start; v <= max + step * 1e-9; v += step) {
+      ticks.push(Math.abs(v) < step * 1e-12 ? 0 : Number(v.toPrecision(10)));
+    }
+    return ticks.length >= 2 ? ticks : Array.from({ length: 5 }, (_, i) => min + span * i / 4);
+  }
+
   function drawPlot(id, series, observations, mark) {
     const canvas = byId(id);
     const width = canvas.clientWidth;
@@ -41,15 +56,16 @@
     ctx.fillText("浓度 / [A]₀", 4, 14);
     ctx.textAlign = "center";
     ctx.fillText("时间 (min)", (left + right) / 2, height - 3);
-    for (let i = 0; i <= 4; i++) {
-      const value = minY + (maxY - minY) * i / 4;
-      ctx.strokeStyle = "#dce1d8";
+    for (const value of niceTicks(minY, maxY, 5)) {
+      ctx.strokeStyle = value === 0 && minY < 0 ? "#aeb8ad" : "#dce1d8";
       ctx.beginPath();
       ctx.moveTo(left, y(value));
       ctx.lineTo(right, y(value));
       ctx.stroke();
       ctx.textAlign = "right";
-      ctx.fillText(fmt(value, 2), left - 5, y(value) + 4);
+      ctx.fillText(String(Number(value.toPrecision(4))), left - 5, y(value) + 4);
+    }
+    for (let i = 0; i <= 4; i++) {
       const t = duration * i / 4;
       ctx.textAlign = "center";
       ctx.fillText(String(Number(fmt(t, 2))), x(t), bottom + 15);
@@ -111,8 +127,14 @@
       ? "网格拟合的最佳组合是两步均为 " + fmt(fast) + " min⁻¹。交换顺序得到同一组参数。"
       : "最佳组合的两种顺序为 (" + fmt(fast) + ", " + fmt(slow) + ") 与 (" + fmt(slow) + ", " +
         fmt(fast) + ") min⁻¹。两种顺序的 C 预测在所有时刻重合。";
+    byId("dirty-hint").hidden = true;
     byId("candidate-summary").textContent = "查看全部 " + fit.accepted.length + " 个可接受的有序组合";
-    fillTable("candidates", fit.accepted.map(r => [fmt(r.k1), fmt(r.k2), fmt(r.rmse, 5)]));
+    const scoreByPair = new Map(fit.fits.map(r => [r.slow + "|" + r.fast, r.score]));
+    fillTable("candidates", fit.accepted.map(r => {
+      const score = scoreByPair.get(Math.min(r.k1, r.k2) + "|" + Math.max(r.k1, r.k2));
+      const delta = sigma > 0 ? fmt(Math.max(0, (score - fit.best.score) / (sigma ** 2)), 2) : "—";
+      return [fmt(r.k1), fmt(r.k2), delta, fmt(r.rmse, 5)];
+    }));
     fillTable("observations", samples.map(p => [fmt(p.t, 3), fmt(p.observed, 5),
       fmt(Kinetics.concentrations(fast, slow, p.t).c, 5)]));
     const designText = optimum === null
@@ -161,6 +183,9 @@
   }
 
   byId("settings").addEventListener("submit", event => { event.preventDefault(); run(); });
+  const markDirty = () => { byId("dirty-hint").hidden = false; };
+  byId("settings").addEventListener("input", markDirty);
+  byId("settings").addEventListener("change", markDirty);
   byId("measure").addEventListener("click", measure);
   window.addEventListener("resize", draw);
   if (new URLSearchParams(window.location.search).get("case") === "compare") {
