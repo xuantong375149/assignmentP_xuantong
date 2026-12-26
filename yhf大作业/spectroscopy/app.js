@@ -92,16 +92,22 @@
       return '<tr><th scope="row">'+c.name+'</th><td>'+c.peaks+'</td><td>'+c.dept90+'</td><td>'+c.positive+' / '+c.negative+'</td><td>'+info+'</td></tr>';
     }).join("");
   }
-  for (const key of keys) {
-    const select = get(key);
-    select.add(new Option("未测", ""));
-    for (let count = 0; count <= 6; count++) select.add(new Option(String(count), String(count)));
-    select.addEventListener("change", render);
+  function syncSelectRange(maxCount) {
+    for (const key of keys) {
+      const select = get(key);
+      const current = select.value;
+      select.length = 0;
+      select.add(new Option("未测", ""));
+      for (let count = 0; count <= maxCount; count++) select.add(new Option(String(count), String(count)));
+      if (current !== "" && Number(current) <= maxCount) select.value = current;
+    }
   }
+  for (const key of keys) get(key).addEventListener("change", render);
   function clearEvidence() {for (const key of keys) get(key).value = "";}
   function example(weakPeak) {
-    clearEvidence();
     get("carbon-count").value="6";
+    syncSelectRange(6);
+    clearEvidence();
     get("peaks").value=weakPeak ? "3" : "4";
     get("missing-quaternary").checked=weakPeak;
     render();
@@ -110,7 +116,7 @@
   get("compare").addEventListener("click",() => example(true));
   get("missing-quaternary").addEventListener("change",render);
   get("clear").addEventListener("click",()=>{clearEvidence();render();});
-  get("carbon-count").addEventListener("change",()=>{clearEvidence();render();});
+  get("carbon-count").addEventListener("change",()=>{syncSelectRange(Number(get("carbon-count").value));clearEvidence();render();});
   example(new URLSearchParams(location.search).get("case") === "compare");
 })();
 

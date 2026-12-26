@@ -21,6 +21,7 @@
     .kinetics summary { cursor: pointer; color: var(--accent); font-weight: 600; }
     .scroll-table { max-height: 18rem; overflow: auto; }
     #measurement { border-left: 3px solid var(--accent); padding: .5rem .85rem; margin: 1rem 0 0; background: #edf3ed; }
+    #dirty-hint { color: #91451c; font-weight: 600; margin: .35rem 0 0; }
     @media(max-width: 500px) { .kinetics input { width: 100%; } .kinetics label { width: 46%; } }
   </style>
 </head>
@@ -44,6 +45,7 @@
       <button type="submit">生成数据并拟合</button>
     </form>
     <p class="note" id="status" aria-live="polite"></p>
+    <p id="dirty-hint" role="status" hidden>参数已修改，请点击“生成数据并拟合”以更新下方图表与候选结果。</p>
   </section>
   <div class="grid">
     <section class="panel">
@@ -53,7 +55,7 @@
       <div class="legend"><span><i></i>候选一</span><span><i class="dashed"></i>候选二</span><span><i class="dot"></i>C 的读数</span></div>
       <details><summary id="candidate-summary">查看候选参数</summary>
         <p class="note">从 0.05 到 2.00 min⁻¹ 按 0.05 步长搜索全部 1,600 种有序组合。按所选噪声模型的高斯似然排序，保留与最优组合的 −2 对数似然差不超过 4 的组合。σ 为零时保留数值上并列的最小残差解。表内误差为原始浓度尺度上的均方根误差。</p>
-        <div class="scroll-table"><table><thead><tr><th>k₁ (min⁻¹)</th><th>k₂ (min⁻¹)</th><th>均方根误差</th></tr></thead><tbody id="candidates"></tbody></table></div>
+        <div class="scroll-table"><table><thead><tr><th>k₁ (min⁻¹)</th><th>k₂ (min⁻¹)</th><th>Δ(−2 ln L)</th><th>均方根误差</th></tr></thead><tbody id="candidates"></tbody></table></div>
       </details>
       <details><summary>查看 C 的模拟读数</summary>
         <div class="scroll-table"><table><thead><tr><th>时间 (min)</th><th>C 的读数 / [A]₀</th><th>最优拟合值 / [A]₀</th></tr></thead><tbody id="observations"></tbody></table></div>

@@ -11,9 +11,13 @@ const Thermodynamics = (() => {
     if (!Number.isFinite(x) || x < 0 || x > 1) throw new RangeError("组成必须介于 0 和 1。");
   }
 
+  function checkAsymmetry(omega, L) {
+    if (!Number.isFinite(L) || Math.abs(L) > 0.2 * omega) throw new RangeError("模型要求 |L/Ω| ≤ 0.20。");
+  }
+
   function criticalPoint(omega, L = 0) {
     checkInputs(1, omega, 0);
-    if (!Number.isFinite(L) || Math.abs(L) > 0.2 * omega) throw new RangeError("模型要求 |L/Ω| ≤ 0.20。");
+    checkAsymmetry(omega, L);
     // t = 2xc−1 is the unique stationary point of the spinodal T(x).
     const t = 3 * L / (omega + Math.hypot(omega, Math.sqrt(27) * L));
     return { xc: (1+t)/2, tc: (omega + 3*L*t)*(1-t*t)/(2*R) };
@@ -25,16 +29,22 @@ const Thermodynamics = (() => {
 
   function freeEnergy(T, omega, x, L = 0) {
     checkInputs(T, omega, x);
+    checkAsymmetry(omega, L);
     if (x === 0 || x === 1) return 0;
     return R * T * (x * Math.log(x) + (1 - x) * Math.log1p(-x)) + (omega + L*(2*x-1)) * x * (1-x);
   }
 
   function slope(T, omega, x, L = 0) {
+    checkInputs(T, omega, x);
+    checkAsymmetry(omega, L);
+    if (x === 0) return -Infinity;
+    if (x === 1) return Infinity;
     return R*T*(Math.log(x) - Math.log1p(-x)) + omega*(1-2*x) + L*(6*x*(1-x)-1);
   }
 
   function curvature(T, omega, x, L = 0) {
     checkInputs(T, omega, x);
+    checkAsymmetry(omega, L);
     if (x === 0 || x === 1) return Infinity;
     return R * T / (x * (1 - x)) - 2 * omega + 6 * L * (1-2*x);
   }
@@ -82,8 +92,8 @@ const Thermodynamics = (() => {
     const close = tc-T < 1e-5*tc;
     const second = x => numerator(x)/(x*(1-x));
     const derivative = close ? x => integral(second, xc, x) : x => slope(T, omega, x, L);
-    const lower = close ? xc-4*(xc-s) : 0;
-    const upper = close ? xc+4*(u-xc) : 1;
+    const lower = close ? Math.max(0, xc-4*(xc-s)) : 0;
+    const upper = close ? Math.min(1, xc+4*(u-xc)) : 1;
     function contacts(mu) {
       const residual = x => derivative(x)-mu;
       return [increasingRoot(residual, lower, s), increasingRoot(residual, u, upper)];

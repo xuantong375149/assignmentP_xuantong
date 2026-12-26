@@ -20,6 +20,20 @@
   function axis(min, max, count) {
     return Array.from({ length: count + 1 }, (_, i) => min + (max - min) * i / count);
   }
+  function niceTicks(min, max, target = 5) {
+    const span = max - min;
+    if (!(span > 0)) return [min];
+    const raw = span / target;
+    const pow = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / pow;
+    const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * pow;
+    const start = Math.ceil(min / step - 1e-12) * step;
+    const ticks = [];
+    for (let v = start; v <= max + step * 1e-9; v += step) {
+      ticks.push(Math.abs(v) < step * 1e-12 ? 0 : Number(v.toPrecision(10)));
+    }
+    return ticks.length >= 2 ? ticks : axis(min, max, 4);
+  }
   function svgTag(name, attrs, children = "") {
     const props = Object.entries(attrs).map(([k, v]) => `${k}="${v}"`).join(" ");
     return `<${name} ${props}>${children}</${name}>`;
@@ -34,7 +48,7 @@
     let axes = label(left, 16, yUnit, "start");
     for (const y of yTicks) {
       axes += line(left, py(y), right, py(y), { stroke: "#dce6e2" });
-      axes += label(left - 6, py(y) + 4, Number(y.toFixed(2)).toString(), "end");
+      axes += label(left - 6, py(y) + 4, Number(y.toPrecision(4)).toString(), "end");
     }
     axes += line(left, top, left, bottom, { stroke: ink }) + line(left, bottom, right, bottom, { stroke: ink });
     for (const x of axis(0, 1, 5)) {
@@ -62,7 +76,7 @@
     const min = Math.min(...gValues, result.equilibrium / 1000);
     const max = Math.max(...gValues, result.homogeneous / 1000);
     const pad = Math.max(0.005, (max - min) * 0.08);
-    const p = plotBase(min - pad, max + pad, "ΔG 混合（kJ/mol）", axis(min, max, 4));
+    const p = plotBase(min - pad, max + pad, "ΔG 混合（kJ/mol）", niceTicks(min - pad, max + pad, 5));
     const coords = curve => curve.map(({x, g}) => [x, g / 1000]);
     let drawing = p.axes + p.path(coords(points), blue, 3) + p.path(coords(lowerHull(points)), "#748b84", 1.8, "2 4");
     if (result.regime === "below") {
@@ -86,7 +100,7 @@
       });
       diagram = { omega, L, bounds };
     }
-    const p = plotBase(min, max, "温度（K）", axis(min, max, 4));
+    const p = plotBase(min, max, "温度（K）", niceTicks(min, max, 5));
     let drawing = p.axes;
     for (const [name, color, dash] of [["binodal", teal, ""], ["spinodal", blue, "6 4"]]) {
       for (const side of [0, 1]) {
